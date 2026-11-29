@@ -1,7 +1,5 @@
 import { RateLimitServiceResultPolicy } from './service-result-policy'
-import { fetchCodexRateLimits } from '../providers/codex/codex-fetcher'
 import { withCodexReadingAccount } from '../providers/codex/codex-reading-account'
-import { fetchKimiRateLimits } from '../providers/kimi/kimi-fetcher'
 import {
   isSystemDefaultClaudeAuth,
   type MiniMaxResolvedConfig,
@@ -69,12 +67,12 @@ export abstract class RateLimitServiceFetchTargets extends RateLimitServiceResul
   }
 
   // WSL home resolution probes wsl.exe; chain it so other providers start immediately.
-  protected fetchKimiWithResolvedHome(signal: AbortSignal): Promise<ProviderRateLimits> {
-    const quotaQueryOptions = this.directQuotaQueryOptions(signal)
-    const pendingHome = this.kimiHomeResolver?.()
-    return pendingHome
-      ? pendingHome.then((home) => fetchKimiRateLimits({ home, ...quotaQueryOptions }))
-      : fetchKimiRateLimits(quotaQueryOptions)
+  protected async fetchKimiWithResolvedHome(signal: AbortSignal): Promise<ProviderRateLimits> {
+    const [home, { fetchKimiRateLimits }] = await Promise.all([
+      this.kimiHomeResolver?.(),
+      import('../providers/kimi/kimi-fetcher')
+    ])
+    return fetchKimiRateLimits({ home, ...this.directQuotaQueryOptions(signal) })
   }
 
   protected isSameCodexTarget(
@@ -139,6 +137,7 @@ export abstract class RateLimitServiceFetchTargets extends RateLimitServiceResul
       }
       const controller = this.beginFetchCycle()
       try {
+        const { fetchCodexRateLimits } = await import('../providers/codex/codex-fetcher')
         fresh = await fetchCodexRateLimits({
           codexHomePath,
           networkProxySettings: this.networkProxySettingsResolver?.(),

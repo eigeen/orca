@@ -5,7 +5,7 @@ import { ORCA_CLOUD_TEAM_POLICY_FLAGS } from '../../../shared/orca-profiles/orca
 import type { OrcaRuntimeRpcServer } from '../rpc/server/runtime-rpc'
 import { RELAY_HOST_CLOSE_REASON } from '../../../shared/remote-runtime/relay/relay-host-close-reason'
 import type { MobileRelayStatusPublisher } from '../../../shared/remote-runtime/relay/mobile-relay-status'
-import { DesktopRelayService } from './desktop-relay-service'
+import type { DesktopRelayService } from './desktop-relay-service'
 import { createDesktopRelayServiceInstaller } from './desktop-relay-service-installer'
 import { getActiveSelfHostedRelayConfig } from './self-hosted-relay-preferences'
 
@@ -42,19 +42,21 @@ export function installRelayHost(options: RelayHostOptions): RelayHost {
     runtimeRpc: options.runtimeRpc,
     whenNetworkReady: options.whenNetworkReady,
     isFenced: options.isFenced,
-    create: () => {
+    create: async () => {
       const selfHosted = getActiveSelfHostedRelayConfig(options.userDataPath)
       const cloudAuth = selfHosted === undefined ? getOrcaCloudAuthConfig() : null
       const authConfig = selfHosted ?? (cloudAuth?.configured ? cloudAuth.config : null)
-      return authConfig
-        ? new DesktopRelayService({
-            authConfig,
-            userDataPath: options.userDataPath,
-            appVersion: options.appVersion,
-            runtimeRpc: options.runtimeRpc,
-            onStatus: options.onStatus
-          })
-        : null
+      if (!authConfig) {
+        return null
+      }
+      const { DesktopRelayService } = await import('./desktop-relay-service')
+      return new DesktopRelayService({
+        authConfig,
+        userDataPath: options.userDataPath,
+        appVersion: options.appVersion,
+        runtimeRpc: options.runtimeRpc,
+        onStatus: options.onStatus
+      })
     },
     onInstalled: (installed) => {
       service = installed

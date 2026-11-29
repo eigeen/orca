@@ -75,30 +75,35 @@ export function MobilePane(): React.JSX.Element {
 
   useEffect(() => {
     qrDisplayedRef.current = qrDataUrl != null
-  }, [qrDataUrl])
-
-  useEffect(() => {
     loadingRef.current = loading
-  }, [loading])
+  }, [qrDataUrl, loading])
 
-  // Policy/endpoint changes invalidate displayed and pending offers; rotate the next credential instead of reusing the discarded one.
-  const invalidatePairing = useCallback((opts: { armRotate?: boolean } = {}): void => {
-    pairingRequestIdRef.current += 1
-    const hadPending = qrDisplayedRef.current || loadingRef.current
+  const clearQrOffer = useCallback((): void => {
     setQrDataUrl(null)
     setQrSize(null)
     setPairingUrl(null)
+    setQrExpiresAt(null)
     setQrError(false)
-    setRelayMintFailure(null)
     setEndpoint(null)
-    // Superseded finally handlers skip loading cleanup; release the spinner here so Generate cannot remain disabled.
-    loadingRef.current = false
-    setLoading(false)
-    // Main rotates on mode mismatch; extra renderer rotation would race other windows off the fresh token.
-    if (hadPending && opts.armRotate !== false) {
-      setRotateNextQr(true)
-    }
   }, [])
+
+  // Policy/endpoint changes invalidate displayed and pending offers; rotate the next credential instead of reusing the discarded one.
+  const invalidatePairing = useCallback(
+    (opts: { armRotate?: boolean } = {}): void => {
+      pairingRequestIdRef.current += 1
+      const hadPending = qrDisplayedRef.current || loadingRef.current
+      clearQrOffer()
+      setRelayMintFailure(null)
+      // Superseded finally handlers skip loading cleanup; release the spinner here so Generate cannot remain disabled.
+      loadingRef.current = false
+      setLoading(false)
+      // Main rotates on mode mismatch; extra renderer rotation would race other windows off the fresh token.
+      if (hadPending && opts.armRotate !== false) {
+        setRotateNextQr(true)
+      }
+    },
+    [clearQrOffer]
+  )
   const invalidatePairingAddress = useCallback(() => invalidatePairing(), [invalidatePairing])
   const {
     selectedAddress,
@@ -166,10 +171,7 @@ export function MobilePane(): React.JSX.Element {
 
   const generateQR = useCallback(
     async (
-      opts: {
-        rotate?: boolean
-        connectionModeOverride?: MobilePairingConnectionMode
-      } = {}
+      opts: { rotate?: boolean; connectionModeOverride?: MobilePairingConnectionMode } = {}
     ) => {
       const preferredMode = opts.connectionModeOverride ?? connectionMode
       // Refuse signed-out Anywhere; never disguise a LAN-only QR under the Relay label.
@@ -206,11 +208,7 @@ export function MobilePane(): React.JSX.Element {
             void loadDevices()
           }
         } else if (mountedRef.current) {
-          setQrDataUrl(null)
-          setQrSize(null)
-          setPairingUrl(null)
-          setQrError(false)
-          setEndpoint(null)
+          clearQrOffer()
           if (result.reason === 'relay_mint_failed' && result.relayFailure) {
             setRelayMintFailure(result.relayFailure)
             // Reread likely revoked auth so guidance can offer sign-in rather than futile retries.
@@ -229,6 +227,8 @@ export function MobilePane(): React.JSX.Element {
         }
       } catch {
         if (mountedRef.current && requestId === pairingRequestIdRef.current) {
+          // Clear any expired offer so a failed refresh never leaves a dead QR displayed as ready.
+          clearQrOffer()
           setRelayMintFailure(null)
           toast.error(
             translate(
@@ -245,6 +245,7 @@ export function MobilePane(): React.JSX.Element {
     },
     [
       clearCodeCopiedResetTimer,
+      clearQrOffer,
       connectionMode,
       loadDevices,
       mountedRef,
