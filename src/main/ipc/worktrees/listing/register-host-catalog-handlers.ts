@@ -3,6 +3,7 @@ import {
   parseExecutionHostId
 } from '../../../../shared/execution-host/execution-host'
 import { ipcMain } from 'electron'
+import type { IpcHandleRegistrar } from '../../lazy-ipc-handle-group'
 import type {
   ListKnownWorktreesForExecutionHostArgs,
   HostQualifiedKnownWorktreeResult,
@@ -31,12 +32,18 @@ import {
 } from './ssh-worktree-fallback'
 import type { WorktreeIpcContext } from '../worktree-ipc-context'
 import { readAllWorktreeMetaForHost } from '../../../persistence/host-qualified-worktree-meta'
-import { hostWorktreeTarget } from '../../../../shared/worktree/host-qualified-identity'
+import {
+  hostWorktreeTarget,
+  type HostWorktreeTarget
+} from '../../../../shared/worktree/host-qualified-identity'
 
-export function registerHostCatalogHandlers(context: WorktreeIpcContext): void {
+export function registerHostCatalogHandlers(
+  context: Pick<WorktreeIpcContext, 'store'>,
+  ipc: IpcHandleRegistrar = ipcMain
+): void {
   const { store } = context
 
-  ipcMain.handle(
+  ipc.handle(
     'worktrees:listKnownForExecutionHost',
     (_event, args: ListKnownWorktreesForExecutionHostArgs): HostQualifiedKnownWorktreeResult => {
       // Malformed requests return rejected; the inert ssh: fallback resolves no owner.
@@ -104,7 +111,7 @@ export function registerHostCatalogHandlers(context: WorktreeIpcContext): void {
     }
   )
 
-  ipcMain.handle(
+  ipc.handle(
     'worktrees:forgetRemovedForExecutionHost',
     (
       _event,
@@ -134,6 +141,7 @@ export function registerHostCatalogHandlers(context: WorktreeIpcContext): void {
       }
       const allMeta = readAllWorktreeMetaForHost(store, requestedExecutionHostId)
       const forgottenWorktreeIds: string[] = []
+      const targetsToRemove: HostWorktreeTarget[] = []
       for (const worktreeId of worktreeIds) {
         const meta = typeof worktreeId === 'string' ? allMeta[worktreeId] : undefined
         if (!meta || getRepoIdFromWorktreeId(worktreeId) !== repo.id) {
@@ -143,14 +151,17 @@ export function registerHostCatalogHandlers(context: WorktreeIpcContext): void {
         if (meta.hostId && meta.hostId !== requestedExecutionHostId) {
           continue
         }
-        store.removeWorktreeMeta(
+        targetsToRemove.push(
           hostWorktreeTarget({ id: worktreeId, hostId: requestedExecutionHostId })
         )
-        // Off-host rows bypass local GC, so this removal must also retire persisted agent status.
-        agentHookServer.dropStatusEntriesForRemovedWorktree(worktreeId, parsedHost.id)
         forgottenWorktreeIds.push(worktreeId)
       }
-      if (forgottenWorktreeIds.length > 0) {
+      if (targetsToRemove.length > 0) {
+        store.removeWorktreeMetaBatch(targetsToRemove)
+        for (const worktreeId of forgottenWorktreeIds) {
+          // Off-host rows bypass local GC, so this removal must also retire persisted agent status.
+          agentHookServer.dropStatusEntriesForRemovedWorktree(worktreeId, parsedHost.id)
+        }
         const snapshotDirectory = store.getProfileStorageDirectory()
         const targets = forgottenWorktreeIds.map((worktreeId) => ({
           worktreeId,

@@ -18,7 +18,7 @@ import { useMobileTranslation } from '../../../i18n/use-mobile-translation'
 import type { Translate } from '../../../i18n/mobile-i18n'
 import { DownloadProgressBar } from '../../../mobile-web-shell/presentation/DownloadProgressBar'
 import { createDownloadProgressFeed } from '../../../mobile-web-shell/presentation/download-progress-feed'
-import { spacing } from '../../../theme/mobile-theme'
+import { spacing, type } from '../../../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../../../theme/themed-styles'
 import { useMobileColors } from '../../../theme/use-mobile-color-scheme'
 import type { HostOrcaRestartImpact, HostOrcaUpdate } from './host-orca-update'
@@ -39,6 +39,7 @@ export function HostOrcaUpdateSheet(props: {
   online: boolean
   onClose: () => void
   onDownload: () => void
+  onRecheck: () => void
   onRestart: () => void
 }) {
   const t = useMobileTranslation()
@@ -60,7 +61,7 @@ export function HostOrcaUpdateSheet(props: {
   }, [props.visible, phase, onClose])
 
   const restarting = phase === 'restarting'
-  const ended = phase === 'failed' || phase === 'updated'
+  const ended = phase === 'failed' || phase === 'updated' || phase === 'current'
   const leading = restarting
     ? t('host.updates.hide', 'Hide')
     : ended
@@ -91,20 +92,30 @@ export function HostOrcaUpdateSheet(props: {
           leading={{ label: leading, onPress: props.onClose }}
         />
         {restarting ? (
-          <View style={styles.centred}>
-            <ActivityIndicator size="small" />
-            <Text style={styles.centredText}>
-              {t('host.updates.restarting', 'Restarting Orca on {{host}}…', {
-                host: props.hostName
-              })}
-            </Text>
-          </View>
+          <MobileStateView
+            loading
+            title={t('host.updates.restarting', 'Restarting Orca on {{host}}…', {
+              host: props.hostName
+            })}
+          />
+        ) : phase === 'checking' ? (
+          <MobileStateView
+            loading
+            title={t('settings.appUpdateSettingsRows.checking', 'Checking…')}
+          />
         ) : phase === 'updated' ? (
           <MobileStateView
             icon={CircleCheck}
             title={t('host.updates.updatedTo', 'Updated to {{version}}', {
               version: entry?.currentVersion ?? target ?? ''
             })}
+          />
+        ) : phase === 'current' ? (
+          // Another client (or the computer itself) installed it first: nothing to restart here.
+          <MobileStateView
+            icon={CircleCheck}
+            title={t('host.updates.alreadyCurrent', 'Orca is up to date')}
+            message={entry?.currentVersion ?? null}
           />
         ) : timedOut ? (
           <MobileStateView
@@ -130,7 +141,9 @@ export function HostOrcaUpdateSheet(props: {
             details={entry?.error ?? null}
             action={
               props.online
-                ? { label: t('host.updates.tryAgain', 'Try again'), onPress: props.onDownload }
+                ? entry?.error === 'remote_update_runtime_changed' || entry?.needsRecheck
+                  ? { label: t('host.updates.checkAgain', 'Check again'), onPress: props.onRecheck }
+                  : { label: t('host.updates.tryAgain', 'Try again'), onPress: props.onDownload }
                 : null
             }
           />
@@ -187,6 +200,23 @@ function orcaUpdateFailureLine(error: string | null, t: Translate): string {
       return t('host.updates.failedGeneric', 'The update stopped before it finished.')
     case 'remote_update_manual_required':
       return t('host.updates.failedManual', 'This computer has to be updated by hand.')
+    case 'remote_update_policy_blocked':
+      return t('host.updates.failedPolicy', 'This update is not allowed by your update policy.')
+    case 'remote_update_server_policy_blocked':
+      return t(
+        'host.updates.failedServerPolicy',
+        'This server’s administrator policy does not allow this update.'
+      )
+    case 'remote_update_version_mismatch':
+      return t(
+        'host.updates.failedVersionMismatch',
+        'The downloaded update changed before installation. Check again before retrying.'
+      )
+    case 'remote_update_runtime_changed':
+      return t(
+        'host.updates.failedRuntimeChanged',
+        'Orca restarted since it was checked. Check again before retrying.'
+      )
     case 'remote_update_not_available':
     case 'remote_update_status_unavailable':
     case 'remote_update_requested_version_unavailable':
@@ -269,11 +299,19 @@ function restartRows(
       leading: chat.agent ? <MobileAgentIcon agentId={chat.agent} size={20} /> : <View />
     }
   })
+  // Not restored afterwards, so each is named by its saved host, like the chats above it.
+  const sshTerminals: RestartRow[] = (impact.plainSshTerminals ?? []).map((terminal) => ({
+    key: `ssh:${terminal.targetId}`,
+    title: terminal.label ?? t('host.updates.sshTerminal', 'SSH terminal'),
+    ...(terminal.label ? { subtitle: t('host.updates.sshTerminal', 'SSH terminal') } : {}),
+    leading: <SquareTerminal size={18} color={iconColor} />
+  }))
   const terminals = impact.terminalPtyIds.length
   return terminals === 0
-    ? chats
+    ? [...chats, ...sshTerminals]
     : [
         ...chats,
+        ...sshTerminals,
         {
           key: 'terminals',
           title:
@@ -286,22 +324,14 @@ function restartRows(
 }
 
 const stylesSheet = themedStyleSheet((colors) => ({
-  centred: {
-    alignItems: 'center',
-    gap: spacing.sm,
-    paddingVertical: spacing.xl * 2,
-    paddingHorizontal: spacing.lg
-  },
-  centredText: { fontSize: 13, color: colors.textSecondary, textAlign: 'center' },
   progress: { alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.xl },
-  caption: { fontSize: 13, color: colors.textSecondary },
+  caption: { ...type.footnote, color: colors.textSecondary, fontVariant: ['tabular-nums'] },
   footer: { marginTop: spacing.xl },
   impactLoading: { paddingVertical: spacing.lg, alignItems: 'center' },
   note: {
     marginTop: spacing.md,
     paddingHorizontal: spacing.lg,
-    fontSize: 13,
-    lineHeight: 18,
+    ...type.footnote,
     color: colors.textSecondary
   }
 }))

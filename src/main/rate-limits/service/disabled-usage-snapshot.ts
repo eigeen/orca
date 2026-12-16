@@ -22,3 +22,20 @@ export function directQuotaDisabledSnapshot(
     usageMetadata: { failureKind: 'direct-quota-disabled' }
   }
 }
+
+const providerDisabledSnapshots = new Map<ProviderRateLimits['provider'], ProviderRateLimits>()
+
+/** Stable unavailable snapshot for a disabled or hidden provider; identity marks disabled slots. */
+export function providerDisabledUsageSnapshot(
+  provider: ProviderRateLimits['provider']
+): ProviderRateLimits {
+  let snapshot = providerDisabledSnapshots.get(provider)
+  if (!snapshot) {
+    snapshot = {
+      ...disabledUsageSnapshot(provider, 0),
+      status: 'unavailable'
+    }
+    providerDisabledSnapshots.set(provider, snapshot)
+  }
+  return snapshot
+}

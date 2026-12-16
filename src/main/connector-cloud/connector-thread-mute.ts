@@ -3,58 +3,53 @@
 // @mentions it. The bot's own posts (a background run's result, an automation) still go out.
 import type {
   ConnectorConversation,
-  ConnectorDelivery,
   ConnectorDeliveryResult
 } from '../../shared/connectors/connector-cloud-contract'
-import type { SendDelivery } from './connector-deliveries'
+import type { RequestDelivery } from './connector-deliveries'
 import { ThreadMuteUnconfirmedError } from './connector-thread-mute-saves'
 import { refused, type Delivery } from '../external-conversations/external-conversation-types'
+import { parseBotItemAskChoice } from '../bots/bot-item-question-origin-card'
+import { slackThreadOfLink } from '../external-conversations/external-conversation-leave-eligibility'
 
-/** What a send to a bot's thread does: a muted thread silences any send that doesn't mention the
- *  bot; a mention unmutes and goes on. */
+/** What a request to a bot's thread does: a muted thread silences a known-unmentioned request; a
+ *  current explicit mention unmutes and goes on. */
 export type ThreadMuteStep = 'silence' | 'unmute_and_send' | 'send'
 
-type MuteFacts = Pick<SendDelivery, 'bareMention' | 'mentioned' | 'resume'> & {
+type MuteFacts = Pick<RequestDelivery, 'bareMention' | 'mentioned' | 'choice'> & {
+  kind?: RequestDelivery['kind']
+  resume?: unknown
   asker?: { app?: true; via?: unknown }
 }
 
 /** Whether a person wrote it: another Slack app's message, or an Orca bot's on someone's behalf,
  *  never unmutes a bot, so no agent relaying a mention moves it. */
-function byPerson(delivery: MuteFacts): boolean {
+export function byPerson(delivery: Pick<MuteFacts, 'asker'>): boolean {
   return delivery.asker !== undefined && !delivery.asker.app && !delivery.asker.via
 }
 
 export function threadMuteStep(muted: boolean, delivery: MuteFacts): ThreadMuteStep {
-  // Resume is pressed on the bot's own failed turn: it goes on, and may still be refused, so it
-  // leaves the mute as it was.
-  if (delivery.resume) {
+  // Resume or item-ask choice press goes on without changing the thread's mute state.
+  if (('resume' in delivery && delivery.resume) || parseBotItemAskChoice(delivery.choice)) {
     return 'send'
   }
   if (!muted) {
     return 'send'
   }
-  return byPerson(delivery) && (delivery.mentioned || delivery.bareMention)
+  // A fresh start is the connector's direct admission of the current message. When an older
+  // desktop cannot read optional asker facts, keep that explicit wake rather than acknowledging
+  // it away. An asker we can read still has to be a person.
+  const explicitMention = delivery.mentioned || delivery.bareMention
+  const startWithoutAsker = delivery.kind === 'start' && delivery.asker === undefined
+  return explicitMention && (startWithoutAsker || byPerson(delivery))
     ? 'unmute_and_send'
     : 'silence'
 }
 
-/** The bot's Slack user from a thread id (`T:C:ts:UBOT`); null for a DM (`T:D…`), which has no
- *  thread to mute. */
-export function slackThreadBotUser(externalId: string): string | null {
-  const [, channel, thread, userId] = externalId.split(':')
-  return channel && !channel.startsWith('D') && thread && /^\d+(?:\.\d+)?$/.test(thread) && userId
-    ? userId
-    : null
-}
-
-/** A send the thread's mute handled starts no turn, and so none of its automations: the cloud is told
+/** A request the thread's mute handled starts no turn, and so none of its automations: the cloud is told
  *  they were taken, so it never starts them on their own. */
-export function withoutAutomations(
-  delivery: ConnectorDelivery,
-  result: ConnectorDeliveryResult
-): ConnectorDeliveryResult {
-  return result.outcome === 'accepted' && delivery.kind === 'send' && delivery.automations?.length
-    ? { ...result, inTurn: true }
+export function mutedDeliveryResult(delivery: RequestDelivery, result: Delivery): Delivery {
+  return result.outcome === 'accepted'
+    ? { ...result, muted: true, ...(delivery.automations?.length ? { inTurn: true as const } : {}) }
     : result
 }
 
@@ -65,6 +60,8 @@ const NOT_SAVED = refused('thread_mute_not_saved')
 export type ThreadMuteDeps = {
   /** The thread's bot and whether it is muted; `not_bot` for another chat's link, null for none. */
   read: (key: ConnectorConversation) => { botId: string; muted: boolean } | 'not_bot' | null
+  /** The Slack thread its link answers, when its id names none. */
+  thread?: (key: ConnectorConversation) => string | null
   /** Settles once the mute is on disk, and rejects with the previous value kept when it can't be,
    *  so a mute is never confirmed and then lost to a crash. */
   write: (key: ConnectorConversation, muted: boolean) => Promise<void>
@@ -85,26 +82,26 @@ export type ThreadMuteDeps = {
 
 const ACCEPTED = { outcome: 'accepted' } as const
 
-/** Runs a handled send's effects under its durable delivery receipt, so a resend replays it. */
+/** Runs a handled request's effects under its durable delivery receipt, so a resend replays it. */
 export type RecordHandled = (handled: () => Promise<Delivery>) => Promise<ConnectorDeliveryResult>
 
 type Decided = ConnectorDeliveryResult | 'send' | 'carried'
 
-/** A send this step holds: its result (accepted with no turn), or 'send' when it goes on once
+/** A request this step holds: its result (accepted with no turn), or 'send' when it goes on once
  *  decided. */
 export type ThreadMuteOutcome = { decided: Promise<ConnectorDeliveryResult | 'send' | 'carried'> }
 
 /** The send's outcome when this step holds it; null when it goes on to the agent now. */
 export function handleThreadMute(
   deps: ThreadMuteDeps,
-  delivery: SendDelivery,
+  delivery: RequestDelivery,
   record: RecordHandled,
   // A later send of a held batch: whether an earlier send of it carried this one into its turn.
   carriedBefore?: Promise<boolean>
 ): ThreadMuteOutcome | null {
   const key = delivery.conversation
-  const userId = key.source === 'slack' ? slackThreadBotUser(key.externalId) : null
-  if (!userId) {
+  // A run's `trigger:` conversation names no thread in its id: its link records the one it answers.
+  if (key.source !== 'slack' || (!slackThreadOfLink(key) && !deps.thread?.(key))) {
     return null
   }
   const id = JSON.stringify([key.source, key.externalId])
@@ -138,7 +135,7 @@ export function handleThreadMute(
  *  while a mention's unmute saves refuses the mention, and the thread stays unmuted. */
 function inPlace(
   deps: ThreadMuteDeps,
-  delivery: SendDelivery,
+  delivery: RequestDelivery,
   record: RecordHandled,
   before: () => Promise<boolean>
 ): Promise<Decided> {
@@ -163,7 +160,7 @@ function inPlace(
 
 async function decideNow(
   deps: ThreadMuteDeps,
-  delivery: SendDelivery,
+  delivery: RequestDelivery,
   record: RecordHandled
 ): Promise<Decided> {
   const linked = deps.read(delivery.conversation)
@@ -178,8 +175,11 @@ async function decideNow(
 
 // A cloud known not to mark mentions lets every reply through; a bare @mention it still names
 // brings the bot back for good, so the mute isn't restored once the cloud marks mentions again.
-const mutes = (deps: ThreadMuteDeps, delivery: SendDelivery): boolean =>
-  deps.mentionsKnown?.() !== false || threadMuteStep(true, delivery) === 'unmute_and_send'
+const mutes = (deps: ThreadMuteDeps, delivery: RequestDelivery): boolean =>
+  // A legacy start never said whether it was an explicit mention. Preserve its admission so an
+  // updated desktop does not drop a legitimate wake while its cloud rolls out this field.
+  (delivery.kind !== 'start' || delivery.mentioned !== undefined) &&
+  (deps.mentionsKnown?.() !== false || threadMuteStep(true, delivery) === 'unmute_and_send')
 
 /** Keeps the thread's newest deciding reply until it settles, for the replies behind it. */
 function hold<Decided>(
@@ -200,7 +200,7 @@ function hold<Decided>(
 
 function applyStep(
   deps: ThreadMuteDeps,
-  delivery: SendDelivery,
+  delivery: RequestDelivery,
   record: RecordHandled,
   // Already in its place in the thread's queue, so an unmute saves there and queues nothing more.
   place?: 'in_place'

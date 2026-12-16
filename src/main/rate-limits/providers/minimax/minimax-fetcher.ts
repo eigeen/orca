@@ -32,6 +32,7 @@ export type FetchMiniMaxRateLimitsOptions = DirectQuotaQueryOptions & {
   endpoint?: string
   endpointMode?: MiniMaxEndpoint
   apiKey?: string | null
+  signal?: AbortSignal
 }
 
 async function fetchMiniMaxResponseWithCookie(args: {
@@ -44,7 +45,9 @@ async function fetchMiniMaxResponseWithCookie(args: {
   try {
     return await fetchMiniMaxWithSessionCookieJar(args)
   } catch (sessionFetchError) {
-    args.signal.throwIfAborted()
+    if (args.signal.aborted) {
+      throw sessionFetchError
+    }
     const message =
       sessionFetchError instanceof Error ? sessionFetchError.message : String(sessionFetchError)
     console.warn(
@@ -62,8 +65,11 @@ async function fetchMiniMaxResponseWithCookie(args: {
 export async function fetchMiniMaxRateLimits(
   options: FetchMiniMaxRateLimitsOptions
 ): Promise<ProviderRateLimits> {
-  if (options.allowDirectQuotaQueries !== true || options.signal?.aborted) {
+  if (options.allowDirectQuotaQueries !== true) {
     return directQuotaDisabledSnapshot('minimax')
+  }
+  if (options.signal?.aborted) {
+    return makeMiniMaxUnavailable('MiniMax usage request cancelled')
   }
   const rawCookie = options.cookie?.trim() ?? ''
   const rawApiKey = options.apiKey?.trim() ?? ''

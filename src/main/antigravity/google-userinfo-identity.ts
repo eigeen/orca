@@ -2,6 +2,7 @@ import { readFetchResponseJsonWithinLimit } from '../../shared/network/fetch-res
 import { cancelUnreadResponseBody } from '../lib/unread-response-body'
 import { getMainHttpClient } from '../network/http-client'
 import { requireDirectProviderRequests } from '../network/direct-provider-requests'
+import { HostCopyError } from '../../shared/host-copy/host-copy-error'
 import {
   readGoogleIdentityClaims,
   type AntigravityCredentialIdentity
@@ -24,9 +25,7 @@ export async function fetchGoogleIdentity(
       signal: AbortSignal.timeout(10_000)
     })
   } catch {
-    throw new Error(
-      'Could not reach Google to identify the Antigravity account; nothing was saved.'
-    )
+    throw new HostCopyError('antigravityIdentifyUnreachable')
   }
   if (!response.ok) {
     await cancelUnreadResponseBody(response)

@@ -1,3 +1,4 @@
+import { formatDeviceKeyFingerprint } from '../runtime/rpc/server/pairing/device-key-fingerprint'
 import { usesLegacyE2EE } from '../runtime/rpc/server/pairing/device-sighting'
 import { registerMobileRelaySettingsHandlers } from './mobile-relay-settings'
 import { app, ipcMain, shell, type IpcMainInvokeEvent } from 'electron'
@@ -5,7 +6,11 @@ import type { IpcHandleRegistrar } from './lazy-ipc-handle-group'
 import type { RuntimeAccessGrant } from '../../shared/remote-runtime/host-catalog/runtime-access-grants'
 import type { MobilePairingConnectionMode } from '../../shared/remote-runtime/pairing/mobile-pairing-connection-mode'
 import type { RuntimePairingReach } from '../../shared/remote-runtime/pairing/runtime-pairing-reach'
-import { isPairedMobileDevice, type DeviceEntry } from '../runtime/rpc/server/pairing/device-entry'
+import {
+  isPairedMobileDevice,
+  isSupersededMobileTokenRow,
+  type DeviceEntry
+} from '../runtime/rpc/server/pairing/device-entry'
 import {
   requestMobilePairingOffer,
   requestRuntimePairingOffer
@@ -88,6 +93,8 @@ export function registerMobileHandlers(
       args?: {
         address?: string
         connectionMode?: MobilePairingConnectionMode
+        /** Relay only: false advertises no direct address, so the listener stays on loopback. */
+        localPath?: boolean
         rotate?: boolean
       }
     ) => {
@@ -96,6 +103,7 @@ export function registerMobileHandlers(
         {
           address: args?.address,
           connectionMode: args?.connectionMode,
+          localPath: args?.localPath,
           rotate: args?.rotate,
           offerTtlMs: MOBILE_PAIRING_OFFER_TTL_MS
         },
@@ -130,7 +138,7 @@ export function registerMobileHandlers(
   ipc.handle(
     'mobile:getRuntimePairingUrl',
     async (_event, args?: { address?: string; rotate?: boolean; reach?: RuntimePairingReach }) => {
-      const offer = await requestRuntimePairingOffer(
+      const direct = await requestRuntimePairingOffer(
         rpcServer,
         {
           address: args?.address,
@@ -140,6 +148,7 @@ export function registerMobileHandlers(
         },
         getDefaultRouteInterfaceNames
       )
+      const offer = direct.available ? await rpcServer.withTestRelayInvite(direct) : direct
       if (!offer.available) {
         // Preserve actionable widening failure guidance rather than generic unavailability.
         return offer.reason === 'network_exposure_failed'
@@ -165,14 +174,20 @@ export function registerMobileHandlers(
     }
     const all = registry.listDevices()
     return {
-      devices: all.filter(isPairedMobileDevice).map((d) => ({
-        deviceId: d.deviceId,
-        name: d.name,
-        pairedAt: d.pairedAt,
-        lastSeenAt: d.lastSeenAt,
-        usesLegacyEncryption: usesLegacyE2EE(d),
-        ...(usesOlderPairingMethod(d, all) ? { olderPairingMethod: true as const } : {})
-      }))
+      devices: all
+        .filter((d) => isPairedMobileDevice(d) && !isSupersededMobileTokenRow(d, all))
+        .map((d) => {
+          const keyFingerprint = formatDeviceKeyFingerprint(d.devicePublicKeyB64)
+          return {
+            deviceId: d.deviceId,
+            name: d.name,
+            pairedAt: d.pairedAt,
+            lastSeenAt: d.lastSeenAt,
+            usesLegacyEncryption: usesLegacyE2EE(d),
+            ...(usesOlderPairingMethod(d, all) ? { olderPairingMethod: true as const } : {}),
+            ...(keyFingerprint ? { keyFingerprint } : {})
+          }
+        })
     }
   })
 
@@ -185,7 +200,8 @@ export function registerMobileHandlers(
     const all = registry.listDevices({ fresh: true })
     return {
       grants: all
-        .filter((d) => d.scope === 'runtime')
+        // A relayed client's child is its desktop's to manage, and goes with that desktop's grant.
+        .filter((d) => d.scope === 'runtime' && d.parentDeviceId === undefined)
         .sort((a, b) => b.pairedAt - a.pairedAt)
         .map((d) => toRuntimeAccessGrant(d, all))
     }
@@ -196,7 +212,15 @@ export function registerMobileHandlers(
     if (!registry) {
       return { revoked: false }
     }
-    return { revoked: await rpcServer.revokeMobileDevice(args.deviceId) }
+    const revoked = await rpcServer.revokeMobileDevice(args.deviceId)
+    if (
+      !revoked &&
+      registry.isReadable() &&
+      !registry.listDevices({ fresh: true }).some((device) => device.deviceId === args.deviceId)
+    ) {
+      return { revoked: false, alreadyRevoked: true }
+    }
+    return { revoked }
   })
 
   ipc.handle('mobile:revokeRuntimeAccess', (_event, args: { deviceId: string }) => {
@@ -204,7 +228,15 @@ export function registerMobileHandlers(
     if (!registry) {
       return { revoked: false }
     }
-    return { revoked: rpcServer.revokeRuntimeAccess(args.deviceId) }
+    const revoked = rpcServer.revokeRuntimeAccess(args.deviceId)
+    if (
+      !revoked &&
+      registry.isReadable() &&
+      !registry.listDevices({ fresh: true }).some((device) => device.deviceId === args.deviceId)
+    ) {
+      return { revoked: false, alreadyRevoked: true }
+    }
+    return { revoked }
   })
 
   ipc.handle('mobile:getWindowsFirewallStatus', (_event, args?: { address?: string }) => {
