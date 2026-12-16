@@ -10,12 +10,13 @@ import {
   saveSelfHostedRelaySettings
 } from '../runtime/mobile-cloud-relay/self-hosted-relay-preferences'
 import { showSingleFlightOpenDialog } from './dialogs/single-flight-open-dialog'
-import { isTrustedUIRenderer } from './ui'
+import { senderIs } from '../window/app-window-registry'
+import { isFullTrustUIRendererMainFrame } from './ui'
 
 export function registerMobileRelaySettingsHandlers(): void {
   let saving = false
   ipcMain.handle('mobile:getRelaySettings', (event) => {
-    if (!isTrustedUIRenderer(event.sender)) {
+    if (!senderIs(event.sender, 'main') || !isFullTrustUIRendererMainFrame(event)) {
       throw new Error('Relay settings are available in the desktop settings window')
     }
     return getSelfHostedRelaySettings(getProfileUserDataPath())
@@ -23,7 +24,11 @@ export function registerMobileRelaySettingsHandlers(): void {
   ipcMain.handle(
     'mobile:saveRelaySettings',
     async (event, value: unknown): Promise<SelfHostedRelaySettingsResult> => {
-      if (saving || !isTrustedUIRenderer(event.sender)) {
+      if (
+        saving ||
+        !senderIs(event.sender, 'main') ||
+        !isFullTrustUIRendererMainFrame(event)
+      ) {
         return { status: 'save-failed' }
       }
       saving = true
