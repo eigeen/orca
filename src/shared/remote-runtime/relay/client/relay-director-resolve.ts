@@ -121,6 +121,7 @@ async function postResolve(
     resumeToken: string
     fetchImpl: (url: string, init: RequestInit) => Promise<Response>
     timeoutMs?: number
+    assertOrigin?: (origin: string) => void
   },
   origin: string
 ): Promise<MobileRelayEndpoint> {
