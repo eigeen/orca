@@ -1,73 +1,22 @@
-name: Self-hosted Relay client builds
+name: Minimal Windows client (no managed host template)
 
 on:
   push:
-    branches: [dev/self-hosted-relay]
+    branches: [ci/windows-client-minimal]
   workflow_dispatch:
-    inputs:
-      build_android:
-        description: Also build the Android APK
-        type: boolean
-        default: false
 
 permissions:
   contents: read
-  actions: read
 
 concurrency:
-  group: self-hosted-relay-${{ github.ref }}
+  group: win-client-minimal-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  android:
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_android }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v6
-        with:
-          node-version: 24
-      - uses: pnpm/setup@v2
-        with:
-          install: false
-      - uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: 17
-      - uses: ./.github/actions/install-mobile-dependencies
-      - name: Generate Android project
-        working-directory: mobile
-        run: pnpm exec expo prebuild --platform android --no-install
-      - name: Build APK
-        working-directory: mobile/android
-        env:
-          EXPO_PUBLIC_ORCA_RELAY_ORIGIN: ${{ vars.ORCA_ANDROID_RELAY_ORIGIN }}
-        run: |
-          if [ -z "$EXPO_PUBLIC_ORCA_RELAY_ORIGIN" ]; then
-            unset EXPO_PUBLIC_ORCA_RELAY_ORIGIN
-          fi
-          ./gradlew assembleRelease
-      - uses: actions/upload-artifact@v7
-        with:
-          name: orca-self-hosted-android
-          path: mobile/android/app/build/outputs/apk/release/*.apk
-          if-no-files-found: error
-          retention-days: 7
-
-  server-template:
-    uses: ./.github/workflows/qualified-orcad-template.yml
-    with:
-      ref: ${{ github.sha }}
-
   windows:
-    needs: server-template
     runs-on: windows-2022
     timeout-minutes: 90
     env:
-      ORCA_REQUIRE_ORCAD_TEMPLATE: '1'
       NODE_OPTIONS: --max-old-space-size=4096
     steps:
       - uses: actions/checkout@v6
@@ -86,10 +35,6 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - uses: ./.github/actions/install-mobile-dependencies
       - run: pnpm build:release
-      - uses: actions/download-artifact@v8
-        with:
-          name: orcad-template
-          path: out/orcad-template
       - name: Package Windows installer
         shell: pwsh
         env:
@@ -99,15 +44,24 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $version = node -p "require('./package.json').version"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          # Keep the release's precedence so a managed SSH host admits this build.
-          $env:ORCA_LOCAL_BUILD_VERSION = "${version}+local.$env:GITHUB_RUN_NUMBER"
-          pnpm exec electron-builder --config config/electron-builder.config.cjs --win --publish never
+          # Label this separate desktop build without changing SemVer precedence.
+          $env:ORCA_LOCAL_BUILD_VERSION = "${version}+local.winminimal.$env:GITHUB_RUN_NUMBER"
+          pnpm exec electron-builder --config config/electron-builder.config.cjs --win nsis --x64 --publish never
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           node -e "const { version } = JSON.parse(require('@electron/asar').extractFile('dist/win-unpacked/resources/app.asar', 'package.json')); if (version !== process.env.ORCA_LOCAL_BUILD_VERSION) throw new Error('Unexpected packaged version: ' + version)"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Record scope and installer checksum
+        shell: pwsh
+        run: |
+          if (Test-Path 'dist/win-unpacked/resources/orcad-template') { throw 'Minimal build unexpectedly ships a managed host template' }
+          $hash = (Get-FileHash -LiteralPath 'dist/orca-windows-setup.exe' -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  orca-windows-setup.exe" | Set-Content -LiteralPath 'dist/SHA256SUMS.txt' -Encoding ascii
+          'Unsigned Windows x64 desktop installer. No packaged orcad template for provisioning or updating managed SSH/WSL hosts.' >> $env:GITHUB_STEP_SUMMARY
       - uses: actions/upload-artifact@v7
         with:
-          name: orca-self-hosted-windows
-          path: dist/orca-windows-setup.exe
+          name: orca-windows-x64-minimal-no-managed-template
+          path: |
+            dist/orca-windows-setup.exe
+            dist/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 7
