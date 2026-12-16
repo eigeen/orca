@@ -58,7 +58,7 @@ export function MobilePairingConnectionOptions({
   const authStatus = useAppStoreKey('orcaProfileAuthStatus')
   const relayBlocked = useOrcaTeamFeatureBlocked(ORCA_CLOUD_TEAM_POLICY_FLAGS.mobileRelay)
   const relayStatus = useMobileRelayStatus()
-  const signedIn = useAppStore(selectMobileRelayAuthorized)
+  const signedIn = selectMobileRelayAuthorized({ orcaProfileAuthStatus: authStatus })
   const selfHostedOrigin = authStatus?.selfHostedRelayOrigin
   const selfHosted = selfHostedOrigin !== undefined
   const reconnectRequired = authStatus?.state === 'reconnect-required'

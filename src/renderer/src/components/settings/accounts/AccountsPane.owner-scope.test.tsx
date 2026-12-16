@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import '@testing-library/jest-dom/vitest'
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi, type Mock } from 'vitest'
 import { toast } from 'sonner'
 import { i18n } from '@/i18n/i18n'
@@ -69,7 +69,9 @@ const fake = vi.hoisted(() => {
   }
   return state
 })
-vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn(), info: vi.fn() } }))
+vi.mock('sonner', () => ({
+  toast: { dismiss: vi.fn(), error: vi.fn(), success: vi.fn(), info: vi.fn() }
+}))
 vi.mock('@/runtime/rpc/calls/runtime-rpc-call', async (importOriginal) => {
   const original = await importOriginal<typeof RuntimeRpcCalls>()
   return {
@@ -80,29 +82,34 @@ vi.mock('@/runtime/rpc/calls/runtime-rpc-call', async (importOriginal) => {
         : original.callRuntimeRpc(...args)
   }
 })
-vi.mock('@/store/index', () => ({
-  useAppStore: (selector: (state: Record<string, unknown>) => unknown) =>
-    selector({
-      settingsSearchQuery: fake.query,
-      settings: focusedElsewhere,
-      openSettingsTarget: (target: SettingsNavigationTarget) => fake.navigate(target),
-      openSettingsPage: fake.write,
-      rateLimits: {
-        codex: null,
-        codexTarget: { runtime: 'host', wslDistro: null },
-        minimax: null,
-        cursor: { updatedAt: 0 },
-        grok: { updatedAt: 0 },
-        inactiveClaudeAccounts: [],
-        claudeTarget: { runtime: 'host', wslDistro: null }
-      },
-      runtimeEnvironments: [],
-      runtimeStatusByEnvironmentId: new Map(),
-      recordFeatureInteraction: fake.write,
-      fetchSettings: fake.write,
-      fetchInactiveClaudeAccountUsage: fake.write
-    })
-}))
+vi.mock('@/store/index', async () => {
+  const { create } = await import('zustand')
+  const useAppStore = create(() => ({
+    get settingsSearchQuery() {
+      return fake.query
+    },
+    get settings() {
+      return focusedElsewhere
+    },
+    openSettingsTarget: (target: SettingsNavigationTarget) => fake.navigate(target),
+    openSettingsPage: fake.write,
+    rateLimits: {
+      codex: null,
+      codexTarget: { runtime: 'host', wslDistro: null },
+      minimax: null,
+      cursor: { updatedAt: 0 },
+      grok: { updatedAt: 0 },
+      inactiveClaudeAccounts: [],
+      claudeTarget: { runtime: 'host', wslDistro: null }
+    },
+    runtimeEnvironments: [],
+    runtimeStatusByEnvironmentId: new Map(),
+    recordFeatureInteraction: fake.write,
+    fetchSettings: fake.write,
+    fetchInactiveClaudeAccountUsage: fake.write
+  }))
+  return { useAppStore }
+})
 vi.mock('@/runtime/provider-accounts/sign-in/runtime-antigravity-accounts-client', () => ({
   callAntigravityAccounts: vi.fn(),
   callAntigravityChatSignIn: vi.fn(),
@@ -134,17 +141,20 @@ vi.mock('@/runtime/provider-accounts/observations/runtime-provider-accounts-clie
     fetchProviderAccountsSnapshot: async (target: RuntimeClientTarget) => ({
       claude: fake.rosters.get(target.kind === 'environment' ? target.environmentId : 'local')
     }),
-    selectClaudeProviderAccount: (...args: unknown[]) => {
-      fake.selects.push(args)
-      return new Promise((resolve) => {
-        fake.pendingSelect = resolve
-      })
-    },
-    selectCodexProviderAccount: fake.write,
     removeClaudeProviderAccount: fake.write,
     removeCodexProviderAccount: fake.write
   }
 })
+
+vi.mock('@/runtime/provider-accounts/observations/runtime-provider-account-selection', () => ({
+  selectClaudeProviderAccount: (...args: unknown[]) => {
+    fake.selects.push(args)
+    return new Promise((resolve) => {
+      fake.pendingSelect = resolve
+    })
+  },
+  selectCodexProviderAccount: fake.write
+}))
 
 function claudeRoster(id: string, email: string, active: boolean): ClaudeRateLimitAccountsState {
   const account: ClaudeManagedAccountSummary = {
@@ -239,7 +249,7 @@ it('toggles direct quota queries on the selected host', async () => {
 })
 
 it('updates Claude polling only on the selected host and hides it on older hosts', async () => {
-  fake.query = 'Claude usage polling'
+  fake.query = 'claude'
   fake.usageSettingsRpc.mockImplementation(async (target: RuntimeClientTarget, method: string) => ({
     settings:
       target.kind === 'environment' && target.environmentId === 'server-a'
@@ -247,6 +257,7 @@ it('updates Claude polling only on the selected host and hides it on older hosts
         : {}
   }))
   const view = render(renderPane(scopeFor('server-a')))
+  fireEvent.click(await screen.findByRole('button', { name: 'Claude settings' }))
   const toggle = await screen.findByRole('switch', { name: 'Claude usage polling' })
   expect(toggle).not.toBeChecked()
 
@@ -268,7 +279,7 @@ it('updates Claude polling only on the selected host and hides it on older hosts
 it("drops a server's late account result after the page moves to another server", async () => {
   const view = render(renderPane(scopeFor('server-a')))
   await act(async () => {})
-  fireEvent.click(screen.getByText('alpha@server-a.test'))
+  fireEvent.click(screen.getByRole('button', { name: /^Switch · Claude · alpha@server-a\.test/ }))
   expect(fake.pendingSelect).not.toBeNull()
 
   await act(async () => view.rerender(renderPane(scopeFor('server-b'))))
@@ -283,18 +294,19 @@ it("drops a server's late account result after the page moves to another server"
 it('keeps a late account result once the pane is back on the server it was sent to', async () => {
   const view = render(renderPane(scopeFor('server-a')))
   await act(async () => {})
-  fireEvent.click(screen.getByText('alpha@server-a.test'))
+  fireEvent.click(screen.getByRole('button', { name: /^Switch · Claude · alpha@server-a\.test/ }))
   for (const environmentId of ['server-b', 'server-a']) {
     await act(async () => view.rerender(renderPane(scopeFor(environmentId))))
   }
-  const alphaRow = (): HTMLElement => {
-    const row = screen.getByText('alpha@server-a.test').closest('button')
-    expect(row).not.toBeNull()
-    return row ?? document.body
-  }
-  expect(within(alphaRow()).queryByText('Active')).toBeNull()
+  expect(
+    screen.getByRole('button', { name: /^Switch · Claude · alpha@server-a\.test/ })
+  ).toBeTruthy()
 
   await act(async () => fake.pendingSelect?.(claudeRoster('acct-a', 'alpha@server-a.test', true)))
 
-  expect(within(alphaRow()).getByText('Active')).toBeTruthy()
+  expect(screen.getByText('alpha@server-a.test')).toBeTruthy()
+  expect(
+    screen.queryByRole('button', { name: /^Switch · Claude · alpha@server-a\.test/ })
+  ).toBeNull()
+  expect(screen.getByText('Active')).toBeTruthy()
 })

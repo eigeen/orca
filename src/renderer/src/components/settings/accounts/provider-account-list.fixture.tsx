@@ -135,6 +135,7 @@ function ProviderAccountsFixture({
 
   const model: AccountsPaneSectionModel = {
     settings,
+    usageHostSettings: { settings, update: async () => {} },
     accountOrder: {
       value: order,
       save: (accountProvider, ids) =>
@@ -270,6 +271,7 @@ function ScopeSwitchFixture(): React.JSX.Element {
   }
   const model: AccountsPaneSectionModel = {
     settings,
+    usageHostSettings: { settings, update: async () => {} },
     accountOwner:
       scope === 'local' ? { kind: 'local' } : { kind: 'environment', environmentId: 'env-demo' },
     updateSettings: () => {},
@@ -353,6 +355,7 @@ export const claudeSystemDefaultExpired = defineFixture({
     }
     const model: AccountsPaneSectionModel = {
       settings,
+      usageHostSettings: { settings, update: async () => {} },
       accountOwner: { kind: 'local' },
       updateSettings: () => {},
       updateSettingsOrThrow: () => {},

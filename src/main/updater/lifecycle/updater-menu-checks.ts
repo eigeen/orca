@@ -1,3 +1,4 @@
+import { app } from 'electron'
 import { isPackagedUpdateEnabled } from '../packaged-update-policy'
 import { isMacInstallRequested } from '../mac-install/updater-mac-install'
 import type { UpdateCheckOptions } from '../../../shared/updater/update-status-types'

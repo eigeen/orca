@@ -115,11 +115,13 @@ type RelayAppEnv = {
   }
 }
 
+export type RelayApp = Hono<RelayAppEnv>
+
 export function createRelayApp(
   config: RelayConfig,
   operations: {
     store: RelayCredentialStore
-    registerSelfHostedAuth?: (app: Hono) => void
+    registerSelfHostedAuth?: (app: RelayApp) => void
     assignments: RelayAssignmentStore
     drain: (graceMs: number, options?: { paceWindowMs?: number }) => void
     idleRehome?: (input: IdleRegionalRehomeRequest & {
@@ -191,7 +193,7 @@ export function createRelayApp(
       fallback: boolean
     }) => void
   }
-): Hono<RelayAppEnv> {
+): RelayApp {
   const app = new Hono<RelayAppEnv>()
   let regionCatalogCache:
     | { expiresAt: number; value: Awaited<ReturnType<RelayAssignmentStore['regionCatalog']>> }

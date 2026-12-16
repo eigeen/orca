@@ -74,6 +74,7 @@ function AccountsSwitchFixture({ initialEnabled }: { initialEnabled: boolean }):
   }
   const model: AccountsPaneSectionModel = {
     settings,
+    usageHostSettings: { settings, update: async () => {} },
     accountOrder: {
       value: order,
       save: enabled

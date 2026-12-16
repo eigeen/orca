@@ -32,7 +32,7 @@ import {
   ReserveDeadMan,
   reserveDeadManWindowMs
 } from './cell/reservations/cell-reserve-dead-man.js'
-import { createRelayApp } from './app.js'
+import { createRelayApp, type RelayApp } from './app.js'
 import { EDGE_CELL_ID, EdgeAssignments } from './edge-relay.js'
 import { EdgeEvacuation } from './edge-relay-evacuation.js'
 import type { EdgeControl } from './edge-relay-control.js'
@@ -75,7 +75,6 @@ import {
   ReserveLedgerWriter
 } from './assignment/reserve-placement/reserve-ledger-writer.js'
 import { ProcessQueuedByteBudget } from './connections/splice-forwarder.js'
-import type { Hono } from 'hono'
 
 // Malformed upgrade paths must return client errors; an uncaught listener URIError kills the process.
 function decodePathSegment(value: string): string | null {
@@ -157,7 +156,7 @@ export function createRelayServer(
     cellFlags?: () => AppliedControlFlags<CellFlags>
     // Runtime edge control (director/edge.json); absent, the edge runs on its boot config.
     edgeControl?: EdgeControl
-    registerSelfHostedAuth?: (app: Hono) => void
+    registerSelfHostedAuth?: (app: RelayApp) => void
   } = {}
 ) {
   const cellIncarnation = options.cellIncarnation ?? randomUUID()

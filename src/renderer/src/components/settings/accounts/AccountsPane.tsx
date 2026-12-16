@@ -231,6 +231,7 @@ export function AccountsPane({
     })
   const baseModel: AccountsPaneSectionModel = {
     settings,
+    usageHostSettings,
     accountOrder: accountOrder && {
       ...accountOrder,
       save: automaticSwitching?.enabled ? accountOrder.save : undefined

@@ -1,6 +1,6 @@
 import { createHash, createPrivateKey, createPublicKey, timingSafeEqual } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
-import type { Hono } from 'hono'
+import type { RelayApp } from '../app.js'
 import { SignJWT } from 'jose'
 import { z } from 'zod'
 import { loadRelayConfig } from '../config.js'
@@ -60,7 +60,7 @@ export async function loadRelayBootConfig(env: NodeJS.ProcessEnv = process.env) 
   return {
     config,
     bindHost: '127.0.0.1',
-    registerSelfHostedAuth(app: Hono): void {
+    registerSelfHostedAuth(app: RelayApp): void {
       app.get(JWKS_PATH, (context) =>
         context.json({ keys: [{ ...publicKey, kid, alg: 'ES256', use: 'sig' }] })
       )
