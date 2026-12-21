@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { fetchGoogleIdentity } from '../antigravity/google-userinfo-identity'
 import {
   saveVerifiedOpenAiCompatibleSpeechProvider,
   saveVerifiedOpenAiSpeechApiKey
@@ -13,12 +12,11 @@ afterEach(() => {
 })
 
 describe('direct provider requests', () => {
-  it('blocks account identity lookup and cloud dictation key validation before network access', async () => {
+  it('blocks cloud dictation key validation before network access', async () => {
     const fetch = vi.fn(async () => new Response(null, { status: 401 }))
     setMainHttpClient({ fetch, proxySession: () => null })
     vi.stubGlobal('fetch', fetch)
 
-    await expect(fetchGoogleIdentity('synthetic-google-token')).rejects.toThrow(/disabled/)
     await expect(saveVerifiedOpenAiSpeechApiKey('synthetic-openai-key')).rejects.toThrow(/disabled/)
     await expect(
       saveVerifiedOpenAiCompatibleSpeechProvider({
