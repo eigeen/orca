@@ -258,7 +258,7 @@ it('updates Claude polling only on the selected host and hides it on older hosts
   }))
   const view = render(renderPane(scopeFor('server-a')))
   fireEvent.click(await screen.findByRole('button', { name: 'Claude settings' }))
-  const toggle = await screen.findByRole('switch', { name: 'Claude usage polling' })
+  const toggle = await screen.findByRole('switch', { name: 'Check Claude usage' })
   expect(toggle).not.toBeChecked()
 
   await act(async () => {
@@ -273,7 +273,7 @@ it('updates Claude polling only on the selected host and hides it on older hosts
   )
 
   await act(async () => view.rerender(renderPane(scopeFor('server-b'))))
-  expect(screen.queryByRole('switch', { name: 'Claude usage polling' })).toBeNull()
+  expect(screen.queryByRole('switch', { name: 'Check Claude usage' })).toBeNull()
 })
 
 it("drops a server's late account result after the page moves to another server", async () => {

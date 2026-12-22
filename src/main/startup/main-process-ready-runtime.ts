@@ -254,7 +254,9 @@ export async function initializeReadyRuntimeServices(): Promise<void> {
       await import('./linux-runtime/linux-realtime-scheduling-guard')
     await refuseRealtimeSchedulingUnderZeroRtTime()
   }
-  await initializeSelfHostedRelayConfig(getProfileUserDataPath())\n  await Promise.all([codexRolloutReady, bunAotReady])\n  await composeDesktopCore(state.core, {
+  await initializeSelfHostedRelayConfig(getProfileUserDataPath())
+  await Promise.all([codexRolloutReady, bunAotReady])
+  await composeDesktopCore(state.core, {
     store,
     paths: {
       userData: app.getPath('userData'),
