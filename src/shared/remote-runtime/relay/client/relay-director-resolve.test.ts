@@ -69,7 +69,9 @@ describe('resolveRelayEndpoint front-door fallback', () => {
 
 describe('self-hosted Relay origin restriction', () => {
   const assertOrigin = (origin: string): void => {
-    if (origin !== DIRECTOR) throw new Error('unexpected Relay origin')
+    if (origin !== DIRECTOR) {
+      throw new Error('unexpected Relay origin')
+    }
   }
 
   it('does not send the resume token to a different fallback origin', async () => {

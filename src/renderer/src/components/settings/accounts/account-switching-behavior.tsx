@@ -156,13 +156,11 @@ export function ProviderSettings({
             </p>
           )}
           {claude && (
-            <>
-              <RunningSessionSwitchSetting
-                copy={claudeAccountSwitchCopy(t)}
-                value={settings.claudeAccountSwitchRunningSessions}
-                onChange={(value) => updateSettings({ claudeAccountSwitchRunningSessions: value })}
-              />
-            </>
+            <RunningSessionSwitchSetting
+              copy={claudeAccountSwitchCopy(t)}
+              value={settings.claudeAccountSwitchRunningSessions}
+              onChange={(value) => updateSettings({ claudeAccountSwitchRunningSessions: value })}
+            />
           )}
           {showClaudePolling && (
             <ClaudeOAuthUsageSetting

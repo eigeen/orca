@@ -5,22 +5,6 @@ import { getRunningSessionSwitchSearchEntries } from './running-session-switch-s
 
 export const getAccountsClaudeSearchEntries = createLocalizedCatalog(() => [
   {
-    title: translate('accounts.claude.oauthUsage.title', 'Claude usage polling'),
-    description: translate(
-      'accounts.claude.oauthUsage.description',
-      'Uses your Claude Code sign-in to check usage, credits, and inactive accounts. Turn off to use live terminal readings only.'
-    ),
-    keywords: [
-      ...translateSearchKeyword('auto.components.settings.accounts.search.e14049e1a8', 'claude'),
-      ...translateSearchKeyword('auto.components.settings.accounts.search.c759741d77', 'quota'),
-      ...translateSearchKeyword(
-        'auto.components.settings.accounts.search.e949b08ffb',
-        'rate limit'
-      ),
-      ...translateSearchKeyword('auto.components.settings.accounts.search.86edc96bc9', 'status bar')
-    ]
-  },
-  {
     title: translate('auto.components.settings.accounts.search.be3a748ebb', 'Claude accounts'),
     description: translate(
       'auto.components.settings.accounts.search.dd75a73991',

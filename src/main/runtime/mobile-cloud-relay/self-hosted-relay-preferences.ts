@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { basename, isAbsolute, join } from 'node:path'
 import { z } from 'zod'
+import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import { writeSelfHostedRelayPreference } from './self-hosted-relay-preference-writer'
 import type { SelfHostedRelaySettings } from '../../../shared/remote-runtime/relay/self-hosted-relay-settings'
 import {
@@ -10,10 +11,12 @@ import {
   type SelfHostedRelayConfig
 } from './self-hosted-relay-config'
 
-const Preference = z.discriminatedUnion('mode', [
-  z.object({ mode: z.literal('official') }),
-  z.object({ mode: z.literal('self-hosted'), origin: z.string(), tokenFile: z.string() })
-])
+const Preference = lazyZodSchema(() =>
+  z.discriminatedUnion('mode', [
+    z.object({ mode: z.literal('official') }),
+    z.object({ mode: z.literal('self-hosted'), origin: z.string(), tokenFile: z.string() })
+  ])
+)
 
 type EffectiveConfig = SelfHostedRelayConfig | null | undefined
 type ActivePreference = {

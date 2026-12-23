@@ -69,7 +69,7 @@ export async function resolvePairingInviteThroughDirector(args: {
       try {
         assertMobileRelayOrigin(moved.data.cellUrl)
       } catch (error) {
-        finish(error as Error)
+        finish(error instanceof Error ? error : new Error(String(error)))
         return
       }
       if (moved.data.assignmentEpoch <= args.relay.assignmentEpoch) {
