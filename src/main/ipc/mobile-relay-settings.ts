@@ -24,11 +24,7 @@ export function registerMobileRelaySettingsHandlers(): void {
   ipcMain.handle(
     'mobile:saveRelaySettings',
     async (event, value: unknown): Promise<SelfHostedRelaySettingsResult> => {
-      if (
-        saving ||
-        !senderIs(event.sender, 'main') ||
-        !isFullTrustUIRendererMainFrame(event)
-      ) {
+      if (saving || !senderIs(event.sender, 'main') || !isFullTrustUIRendererMainFrame(event)) {
         return { status: 'save-failed' }
       }
       saving = true

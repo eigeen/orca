@@ -208,7 +208,10 @@ async function fetchMonthlyUsageFallback(
 // Grok CLI owns login/refresh; Orca only reads its session file.
 export async function fetchGrokRateLimits(
   options: DirectQuotaQueryOptions &
-    GrokCliCommandOptions & { authReadResult?: GrokAuthReadResult } = {}
+    GrokCliCommandOptions & {
+      authReadResult?: GrokAuthReadResult
+      onBeforeAuthReread?: () => Promise<void>
+    } = {}
 ): Promise<ProviderRateLimits> {
   if (options.allowDirectQuotaQueries !== true || options.signal?.aborted) {
     return result('idle', null, { failureKind: 'direct-quota-disabled' })
@@ -243,6 +246,10 @@ export async function fetchGrokRateLimits(
       return result('error', 'Grok usage refresh was cancelled.', { source: 'cli' })
     }
     if (refreshedCli) {
+      await options.onBeforeAuthReread?.()
+      if (options.signal?.aborted) {
+        return result('error', 'Grok usage refresh was cancelled.', { source: 'cli' })
+      }
       const refreshed = await readGrokAuthSessionAsync()
       if (
         refreshed.status === 'ok' &&
