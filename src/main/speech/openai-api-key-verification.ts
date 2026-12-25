@@ -1,5 +1,6 @@
 import { saveOpenAiSpeechApiKey } from './openai-api-key-store'
 import { OPENAI_TRANSCRIPTION_URL } from './cloud-transcription-target'
+import { assertTeamAllowsCloudVoice } from './voice-team-policy'
 import { requireDirectProviderRequests } from '../network/direct-provider-requests'
 import {
   resolveOpenAiCompatibleSpeechProviderInput,
@@ -17,6 +18,7 @@ const KEY_CHECK_TIMEOUT_MS = 10_000
 
 /** Refuses keys OpenAI rejects for transcription; offline or other failures still save, as before. */
 export async function saveVerifiedOpenAiSpeechApiKey(apiKey: string): Promise<void> {
+  assertTeamAllowsCloudVoice()
   requireDirectProviderRequests()
   const trimmed = apiKey.trim()
   if (trimmed) {
@@ -29,6 +31,7 @@ export async function saveVerifiedOpenAiSpeechApiKey(apiKey: string): Promise<vo
 export async function saveVerifiedOpenAiCompatibleSpeechProvider(
   input: OpenAiCompatibleSpeechProvider
 ): Promise<void> {
+  assertTeamAllowsCloudVoice()
   requireDirectProviderRequests()
   const provider = await resolveOpenAiCompatibleSpeechProviderInput(input)
   const url = openAiCompatibleTranscriptionUrl(provider.baseUrl)
@@ -47,6 +50,8 @@ async function rejectUnauthorizedKey(url: string, apiKey: string, label: string)
       AbortSignal.timeout(KEY_CHECK_TIMEOUT_MS)
     )
   } catch {
+    // Offline still saves; the team's rule does not.
+    assertTeamAllowsCloudVoice()
     return
   }
   if (response.status === 404 || response.status === 405) {

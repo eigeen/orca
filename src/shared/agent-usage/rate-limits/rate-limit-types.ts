@@ -80,6 +80,8 @@ export type UsageRateLimitFailureKind =
   | 'rate-limited'
   | 'cli-unavailable'
   | 'usage-unavailable'
+  /** Muse: signed in, but nothing was used in the current window, so there is no reading. */
+  | 'usage-not-reported'
   | 'direct-quota-disabled'
   | 'unknown'
 

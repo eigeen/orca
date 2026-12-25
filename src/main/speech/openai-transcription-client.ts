@@ -1,5 +1,6 @@
 import { getMainHttpClient } from '../network/http-client'
 import { resampleToRate } from './stt-audio-resample'
+import { assertTeamAllowsCloudVoice } from './voice-team-policy'
 import { requireDirectProviderRequests } from '../network/direct-provider-requests'
 import type { CloudTranscriptionTarget } from './cloud-transcription-target'
 import {
@@ -80,6 +81,8 @@ export function postOpenAiTranscription(
     // Bearer auth only: keep the provider's cookies out of the shared desktop session.
     credentials: 'omit',
     signal,
+    // The team can turn cloud voice off while a key loads or before the retry.
+    beforeSend: assertTeamAllowsCloudVoice,
     // Local servers that take no key get no Authorization header.
     headers: apiKey ? { Authorization: `Bearer ${apiKey}` } : {},
     body: form
