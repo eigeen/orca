@@ -38,6 +38,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.restoreAllMocks()
   vi.useRealTimers()
   rmSync(grokHome, { recursive: true, force: true })
   if (originalGrokHome === undefined) {
@@ -133,6 +134,11 @@ it.each([
   ['monthly', new Date(2026, 11, 29, 9), 'Dec 29, 9:00 AM'],
   ['weekly', new Date(2026, 11, 4, 9), 'Fri 9:00 AM']
 ])('says when a %s Grok window resets', async (period, resetsAt, description) => {
+  // Keep the existing English fixture independent of the machine's locale.
+  const dateTimeFormat = Intl.DateTimeFormat
+  const locale = vi.spyOn(Intl, 'DateTimeFormat').mockImplementation(function (locales, options) {
+    return new dateTimeFormat(locales ?? 'en-US', options)
+  })
   writeAuth({ 'cursor::session': cursorSession })
   const result = await fetchGrokRateLimits({
     allowDirectQuotaQueries: true,
@@ -151,6 +157,7 @@ it.each([
     })
   })
 
+  locale.mockRestore()
   expect((result.monthly ?? result.weekly)?.resetDescription).toBe(description)
 })
 
