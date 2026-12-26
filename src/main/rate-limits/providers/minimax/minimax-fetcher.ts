@@ -1,5 +1,6 @@
 import type { ProviderRateLimits } from '../../../../shared/agent-usage/rate-limits/rate-limit-types'
 import type { MiniMaxEndpoint } from '../../../../shared/settings/global-settings-types'
+import { errorMessage } from '../../../../shared/errors/error-message'
 import type { DirectQuotaQueryOptions } from '../../direct-quota-query-options'
 import { abortSignalWithTimeout } from '../../../lib/abort-signal-with-timeout'
 import { directQuotaDisabledSnapshot } from '../../service/disabled-usage-snapshot'
@@ -49,8 +50,7 @@ async function fetchMiniMaxResponseWithCookie(args: {
     if (args.signal.aborted) {
       throw sessionFetchError
     }
-    const message =
-      sessionFetchError instanceof Error ? sessionFetchError.message : String(sessionFetchError)
+    const message = errorMessage(sessionFetchError)
     console.warn(
       '[minimax] session cookie jar fetch failed; falling back to manual Cookie header',
       {

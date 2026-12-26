@@ -2,6 +2,7 @@ import { getOrcaPushGatewayUrl } from '../../orca-profiles/cloud-auth/profile-cl
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import type { OrcaRuntimeRpcServer } from '../../runtime/rpc/server/runtime-rpc'
 import { mainProcessState as state } from '../main-process-state'
+import { errorMessage } from '../../../shared/errors/error-message'
 import { getProfileUserDataPath } from '../../orca-profiles/profile-storage-paths'
 import { getActiveSelfHostedRelayConfig } from '../../runtime/mobile-cloud-relay/self-hosted-relay-preferences'
 
@@ -33,9 +34,6 @@ export function startDesktopPushService(runtimeRpc: OrcaRuntimeRpcServer): void 
       state.core.desktopPushService = pushService
     })
     .catch((error) => {
-      console.warn(
-        '[push] Background push startup unavailable:',
-        error instanceof Error ? error.message : String(error)
-      )
+      console.warn('[push] Background push startup unavailable:', errorMessage(error))
     })
 }

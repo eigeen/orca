@@ -61,7 +61,7 @@ export const MAIN_BUILD_ENTRY_POINTS: Record<string, string> = {
     'src/main/runtime/mobile-cloud-relay/self-hosted-relay-preference-write-worker-entry.ts'
   ),
   'command-path-directory-worker-entry': resolve(
-    'src/main/ipc/command-path/command-path-directory-worker-entry.ts'
+    'src/main/command-path/command-path-directory-worker-entry.ts'
   ),
   // Focus-triggered usage probes must not block UI on cold CreateProcessW (#27362).
   'worker-thread-child-process-entry': resolve(

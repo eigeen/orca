@@ -2,7 +2,7 @@ import { translate } from '@/i18n/i18n'
 import { createLocalizedCatalog } from '@/i18n/localized-catalog'
 import { SettingsSwitchRow } from '../../form-controls/SettingsFormControls'
 import { matchesSettingsSearch } from '../../search/settings-search'
-import { translateSearchKeyword } from '../../search/settings-search-keywords'
+import { searchKeywords } from '../../search/settings-search-keywords'
 import type { UsageHostSettingsModel } from './use-usage-host-settings'
 
 export const getDirectQuotaQuerySearchEntry = createLocalizedCatalog(() => ({
@@ -11,10 +11,10 @@ export const getDirectQuotaQuerySearchEntry = createLocalizedCatalog(() => ({
     'settings.directQuotaQueries.description',
     'Allow the selected host to query quotas directly with your credentials. Claude is controlled separately.'
   ),
-  keywords: [
-    ...translateSearchKeyword('auto.components.settings.accounts.search.c759741d77', 'quota'),
-    ...translateSearchKeyword('auto.components.settings.accounts.search.e949b08ffb', 'rate limit')
-  ]
+  keywords: searchKeywords([
+    ['auto.components.settings.accounts.search.c759741d77', 'quota'],
+    ['auto.components.settings.accounts.search.e949b08ffb', 'rate limit']
+  ])
 }))
 
 export function renderOtherProviderQuotaSetting(
