@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { useOrcaTeamFeatureBlocked } from '@/lib/orca-team-policy'
 import { ORCA_CLOUD_TEAM_POLICY_FLAGS } from '../../../../shared/orca-profiles/orca-cloud-team-policy'
-import type { OrcaProfileAuthStatus } from '../../../../shared/orca-profiles/orca-profiles'
+import type { OrcaProfileAuthStatus } from '#shared/orca-profiles/orca-profiles'
 import {
   nextMobilePairingConnectionMode,
   resolveMobilePairingConnectionMode,

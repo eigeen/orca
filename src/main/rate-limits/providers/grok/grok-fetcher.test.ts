@@ -34,6 +34,7 @@ function fetchWithBilling(credits: object, defaultView: object) {
     Response.json({ config: url.endsWith('?format=credits') ? credits : defaultView })
   )
   return fetchGrokRateLimits({
+    allowDirectQuotaQueries: true,
     authReadResult: {
       status: 'ok',
       session: {

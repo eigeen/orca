@@ -7,7 +7,7 @@ import { loadRelayConfig } from '../config.js'
 import { readBearer } from './relay-token-verifier.js'
 
 const AUTH_PATH = '/v1/self-host'
-const JWKS_PATH = AUTH_PATH + '/jwks'
+const JWKS_PATH = `${AUTH_PATH}/jwks`
 const HostRequest = z.object({
   relayHostId: z.string().regex(/^[A-Za-z0-9_-]{16}$/),
   hostPublicKeyB64: z.string().regex(/^[A-Za-z0-9+/]{43}=$/)
@@ -23,7 +23,7 @@ export async function loadRelayBootConfig(env: NodeJS.ProcessEnv = process.env) 
     publicUrl.protocol !== 'https:' ||
     publicUrl.username ||
     publicUrl.password ||
-    publicUrl.href !== publicUrl.origin + '/'
+    publicUrl.href !== `${publicUrl.origin}/`
   ) {
     throw new Error('ORCA_SELF_HOSTED_RELAY_URL must be an HTTPS origin')
   }
@@ -66,7 +66,7 @@ export async function loadRelayBootConfig(env: NodeJS.ProcessEnv = process.env) 
       app.get(JWKS_PATH, (context) =>
         context.json({ keys: [{ ...publicKey, kid, alg: 'ES256', use: 'sig' }] })
       )
-      app.post(AUTH_PATH + '/token', async (context) => {
+      app.post(`${AUTH_PATH}/token`, async (context) => {
         const bearer = readBearer(context.req.header('authorization'))
         if (
           !bearer ||
@@ -75,7 +75,9 @@ export async function loadRelayBootConfig(env: NodeJS.ProcessEnv = process.env) 
           return context.json({ error: 'invalid_token' }, 401)
         }
         const request = HostRequest.safeParse(await context.req.json().catch(() => null))
-        if (!request.success) return context.json({ error: 'invalid_host' }, 400)
+        if (!request.success) {
+          return context.json({ error: 'invalid_host' }, 400)
+        }
         const { relayHostId, hostPublicKeyB64 } = request.data
         const key = Buffer.from(hostPublicKeyB64, 'base64')
         if (

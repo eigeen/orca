@@ -14,6 +14,7 @@ import { fetchZcodeRateLimits } from './providers/zcode/zcode-usage-fetcher'
 afterEach(() => {
   setMainHttpClient(null)
   vi.unstubAllGlobals()
+  vi.useRealTimers()
 })
 
 describe('direct quota query policy', () => {
@@ -30,6 +31,8 @@ describe('direct quota query policy', () => {
   })
 
   it('clears stale quota windows on a direct-disabled reading', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(1_800_000_000_000)
     const disabled = directQuotaDisabledSnapshot('codex')
     const previous = {
       ...disabled,
@@ -37,7 +40,7 @@ describe('direct quota query policy', () => {
       session: {
         usedPercent: 20,
         windowMinutes: 300,
-        resetsAt: Date.now() + 300_000,
+        resetsAt: 1_800_000_300_000,
         resetDescription: null
       }
     }

@@ -24,7 +24,9 @@ export function registerRequestMiddleware(
   )
   registerSelfHostedAuth?.(app)
   app.use('/v1/admin/*', async (context, next) => {
-    if (registerSelfHostedAuth) return context.notFound()
+    if (registerSelfHostedAuth) {
+      return context.notFound()
+    }
     if (
       context.req.path === '/v1/admin/cell-heartbeat' ||
       context.req.path === '/v1/admin/cell-rehome-status' ||

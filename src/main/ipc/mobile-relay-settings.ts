@@ -1,5 +1,5 @@
 import { BrowserWindow, ipcMain } from 'electron'
-import type { SelfHostedRelaySettingsResult } from '../../shared/remote-runtime/relay/self-hosted-relay-settings'
+import type { SelfHostedRelaySettingsResult } from '#shared/remote-runtime/relay/self-hosted-relay-settings'
 import { getProfileUserDataPath } from '../orca-profiles/profile-storage-paths'
 import {
   normalizeSelfHostedRelayOrigin,

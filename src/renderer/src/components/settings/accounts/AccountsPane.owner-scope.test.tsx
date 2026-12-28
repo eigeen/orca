@@ -4,12 +4,12 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi, type Mock } from 'vitest'
 import { toast } from 'sonner'
 import { i18n } from '@/i18n/i18n'
-import { getDefaultSettings } from '../../../../../shared/orca-profiles/constants'
+import { getDefaultSettings } from '#shared/orca-profiles/constants'
 import type {
   ClaudeManagedAccountSummary,
   ClaudeRateLimitAccountsState
-} from '../../../../../shared/agent-accounts/managed-account-types'
-import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
+} from '#shared/agent-accounts/managed-account-types'
+import type { RuntimeClientTarget } from '#shared/remote-runtime/host-catalog/runtime-client-target'
 import { AccountsPane } from './AccountsPane'
 import { TooltipProvider } from '../../ui/tooltip'
 import type { SettingsHostScope } from '@/runtime/hosts/selection/settings-host-scope'

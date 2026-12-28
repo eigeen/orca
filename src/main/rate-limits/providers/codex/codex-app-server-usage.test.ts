@@ -19,6 +19,10 @@ vi.mock('node:fs/promises', async (importOriginal) => {
         : fs.readFile(path, encoding)
   }
 })
+// The transport and home are synthetic; exercise upstream fallback behavior behind the fork-only gate.
+vi.mock('../../../network/direct-provider-requests', () => ({
+  requireDirectProviderRequests: () => undefined
+}))
 vi.mock('../../../network/http-client', () => ({ getMainHttpClient: () => ({ fetch: httpFetch }) }))
 vi.mock('../../../worker-thread-child-process/worker-thread-child-process', () => ({
   spawnProcessOnWorkerThread: spawn

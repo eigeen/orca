@@ -18,6 +18,11 @@ const { blocked, fetch, readKey, runOperation } = vi.hoisted(() => ({
 vi.mock('./active-team-capabilities', () => ({
   isTeamFeatureBlocked: (flag: OrcaCloudTeamFeatureFlag) => blocked.has(flag)
 }))
+// The HTTP client and key are synthetic; exercise the independent team-policy guard.
+vi.mock(import('../../network/direct-provider-requests'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  requireDirectProviderRequests: () => undefined
+}))
 vi.mock('../../network/http-client', () => ({ getMainHttpClient: () => ({ fetch }) }))
 vi.mock('../../speech/openai-api-key-store', () => ({
   canReadOpenAiSpeechApiKey: vi.fn(),

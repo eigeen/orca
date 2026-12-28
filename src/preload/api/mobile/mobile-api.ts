@@ -7,7 +7,7 @@ import type { RuntimeAccessGrant } from '../../../shared/remote-runtime/host-cat
 import type {
   SelfHostedRelaySettings,
   SelfHostedRelaySettingsResult
-} from '../../../shared/remote-runtime/relay/self-hosted-relay-settings'
+} from '#shared/remote-runtime/relay/self-hosted-relay-settings'
 
 export type MobileApi = {
   listNetworkInterfaces: () => Promise<{

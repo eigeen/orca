@@ -1,9 +1,9 @@
 import { readFile } from 'node:fs/promises'
 import { basename, isAbsolute, join } from 'node:path'
 import { z } from 'zod'
-import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
+import { lazyZodSchema } from '#shared/schema/lazy-zod-schema'
 import { writeSelfHostedRelayPreference } from './self-hosted-relay-preference-writer'
-import type { SelfHostedRelaySettings } from '../../../shared/remote-runtime/relay/self-hosted-relay-settings'
+import type { SelfHostedRelaySettings } from '#shared/remote-runtime/relay/self-hosted-relay-settings'
 import {
   createSelfHostedRelayConfig,
   getSelfHostedRelayConfig,

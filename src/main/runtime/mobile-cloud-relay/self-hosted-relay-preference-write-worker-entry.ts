@@ -1,5 +1,6 @@
 import { parentPort, workerData } from 'node:worker_threads'
-import { writeSecureFile } from '../../../shared/secure-storage/secure-file'
+import { errorMessage } from '#shared/errors/error-message'
+import { writeSecureFile } from '#shared/secure-storage/secure-file'
 import { installWorkerSendLedger } from '../../worker-threads/worker-send-ledger'
 import type { SelfHostedRelayPreferenceWrite } from './self-hosted-relay-preference-writer'
 
@@ -14,7 +15,7 @@ try {
   writeSecureFile(path, contents)
   parentPort.postMessage(null)
 } catch (error) {
-  parentPort.postMessage(error instanceof Error ? error.message : String(error))
+  parentPort.postMessage(errorMessage(error))
 } finally {
   parentPort.close()
 }

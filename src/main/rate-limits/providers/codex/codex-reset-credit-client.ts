@@ -1,15 +1,6 @@
-import type {
-  CodexRateLimitResetOutcome,
-  ProviderRateLimits
-} from '../../../../shared/agent-usage/rate-limits/rate-limit-types'
+import type { CodexRateLimitResetOutcome } from '#shared/agent-usage/rate-limits/rate-limit-types'
 import { cancelUnreadResponseBody } from '../../../lib/unread-response-body'
-import { abortSignalWithTimeout } from '../../../lib/abort-signal-with-timeout'
-import {
-  CODEX_BACKEND_TIMEOUT_MS,
-  getCodexBackendAuthHeaders,
-  type CodexBackendRequest
-} from './codex-backend-auth'
-import type { CodexRateLimitFetchOptions } from './codex-rate-limit-fetch-options'
+import { getCodexBackendAuthHeaders, type CodexBackendRequest } from './codex-backend-auth'
 
 const REDEEM_BACKEND_TIMEOUT_MS = 30_000
 
@@ -126,66 +117,6 @@ export function mapBackendRateLimitResetCredits(
       : {}),
     nextExpiresAt: nextAvailableCreditExpiry(credits),
     ...(credits ? { credits } : {})
-  }
-}
-
-function hasCompleteRateLimitResetCredits(
-  credits: RateLimitResetCredits | null | undefined
-): boolean {
-  return Boolean(credits && (credits.availableCount === 0 || credits.nextExpiresAt != null))
-}
-
-async function fetchBackendRateLimitResetCredits(
-  request: CodexBackendRequest,
-  options?: CodexRateLimitFetchOptions
-): Promise<RateLimitResetCredits | null> {
-  if (options?.signal?.aborted) {
-    return null
-  }
-  const signal = abortSignalWithTimeout(options?.signal, CODEX_BACKEND_TIMEOUT_MS)
-  const headers = await getCodexBackendAuthHeaders(options, signal)
-  if (!headers || signal.aborted) {
-    return null
-  }
-  const response = await request('https://chatgpt.com/backend-api/wham/rate-limit-reset-credits', {
-    headers,
-    signal
-  })
-  if (!response.ok) {
-    console.warn('[codex-reset-credits] read failed', { status: response.status })
-    await cancelUnreadResponseBody(response)
-    return null
-  }
-  const payload = (await response.json()) as BackendRateLimitResetCreditsResponse
-  const mapped = mapBackendRateLimitResetCredits(payload) ?? null
-  if (mapped === null) {
-    console.warn('[codex-reset-credits] read failed: invalid payload')
-  }
-  return mapped
-}
-
-export async function supplementCodexRateLimitResetCredits(
-  limits: ProviderRateLimits,
-  request: CodexBackendRequest,
-  options?: CodexRateLimitFetchOptions
-): Promise<ProviderRateLimits> {
-  if (
-    options?.signal?.aborted ||
-    limits.provider !== 'codex' ||
-    hasCompleteRateLimitResetCredits(limits.rateLimitResetCredits)
-  ) {
-    return limits
-  }
-  try {
-    const rateLimitResetCredits = await fetchBackendRateLimitResetCredits(request, options)
-    return rateLimitResetCredits === null ? limits : { ...limits, rateLimitResetCredits }
-  } catch (error) {
-    if (!options?.signal?.aborted) {
-      console.warn('[codex-reset-credits] read failed', {
-        error: error instanceof Error ? error.name : 'unknown'
-      })
-    }
-    return limits
   }
 }
 

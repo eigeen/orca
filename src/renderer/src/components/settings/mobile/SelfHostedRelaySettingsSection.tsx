@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from 'react'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
-import type { SelfHostedRelaySettings } from '../../../../../shared/remote-runtime/relay/self-hosted-relay-settings'
+import type { SelfHostedRelaySettings } from '#shared/remote-runtime/relay/self-hosted-relay-settings'
 import { Button } from '../../ui/button'
 import { Input } from '../../ui/input'
 import { Label } from '../../ui/label'
