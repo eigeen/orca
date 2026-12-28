@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { setMainHttpClient } from '../network/http-client'
+import { projectClientReadableSettings } from '../runtime/client/settings/client-readable-settings'
+import { directQuotaDisabledSnapshot } from './service/disabled-usage-snapshot'
+import { applyStalePolicy } from './service/service-result-policy'
 import { fetchBackendUsage } from './providers/codex/codex-app-server-spawn'
 import { fetchCursorRateLimits } from './providers/cursor/cursor-fetcher'
 import { fetchGrokRateLimits } from './providers/grok/grok-fetcher'
@@ -14,6 +17,38 @@ afterEach(() => {
 })
 
 describe('direct quota query policy', () => {
+  it.each([undefined, false, true])('projects only explicit quota opt-in (%s)', (enabled) => {
+    expect(
+      projectClientReadableSettings({
+        directQuotaQueriesEnabled: enabled,
+        claudeOAuthUsageEnabled: enabled
+      })
+    ).toMatchObject({
+      directQuotaQueriesEnabled: enabled === true,
+      claudeOAuthUsageEnabled: enabled === true
+    })
+  })
+
+  it('clears stale quota windows on a direct-disabled reading', () => {
+    const disabled = directQuotaDisabledSnapshot('codex')
+    const previous = {
+      ...disabled,
+      status: 'ok' as const,
+      session: {
+        usedPercent: 20,
+        windowMinutes: 300,
+        resetsAt: Date.now() + 300_000,
+        resetDescription: null
+      }
+    }
+    expect(applyStalePolicy(disabled, previous)).toMatchObject({
+      status: 'idle',
+      session: null,
+      weekly: null,
+      usageMetadata: { failureKind: 'direct-quota-disabled' }
+    })
+  })
+
   it.each([undefined, false])(
     'does not send direct credential requests when opt-in is %s',
     async (allowDirectQuotaQueries) => {

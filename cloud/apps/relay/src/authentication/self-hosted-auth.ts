@@ -34,7 +34,9 @@ export async function loadRelayBootConfig(env: NodeJS.ProcessEnv = process.env) 
   }
   const token = (await readFile(tokenFile, 'utf8')).trim()
   if (!/^[a-f0-9]{64}$/.test(token)) {
-    throw new Error('The self-hosted Relay host token must contain 32 random bytes in lowercase hex')
+    throw new Error(
+      'The self-hosted Relay host token must contain 32 random bytes in lowercase hex'
+    )
   }
   const signingKey = createPrivateKey(await readFile(keyFile))
   if (signingKey.asymmetricKeyDetails?.namedCurve !== 'prime256v1') {
@@ -66,7 +68,10 @@ export async function loadRelayBootConfig(env: NodeJS.ProcessEnv = process.env) 
       )
       app.post(AUTH_PATH + '/token', async (context) => {
         const bearer = readBearer(context.req.header('authorization'))
-        if (!bearer || !timingSafeEqual(tokenDigest, createHash('sha256').update(bearer).digest())) {
+        if (
+          !bearer ||
+          !timingSafeEqual(tokenDigest, createHash('sha256').update(bearer).digest())
+        ) {
           return context.json({ error: 'invalid_token' }, 401)
         }
         const request = HostRequest.safeParse(await context.req.json().catch(() => null))

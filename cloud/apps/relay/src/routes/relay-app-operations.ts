@@ -46,10 +46,12 @@ export type RelayAppOperations = {
   registerSelfHostedAuth?: (app: Hono<RelayAppEnv>) => void
   assignments: RelayAssignmentStore
   drain: (graceMs: number, options?: { paceWindowMs?: number }) => void
-  idleRehome?: (input: IdleRegionalRehomeRequest & {
-    cohortPercent: number
-    directorSafety: RegionalRehomeSafetySnapshot
-  }) => Promise<IdleRegionalRehomeResult>
+  idleRehome?: (
+    input: IdleRegionalRehomeRequest & {
+      cohortPercent: number
+      directorSafety: RegionalRehomeSafetySnapshot
+    }
+  ) => Promise<IdleRegionalRehomeResult>
   drainHost?: (input: {
     attemptId: string
     userId: string

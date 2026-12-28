@@ -35,6 +35,7 @@ import type { RelayHostCloseReason } from '../../../../src/shared/remote-runtime
 import type { ConnectionLogSink } from '../../diagnostics/connection/connection-log-types'
 import type { ConnectionState } from '../connection/connection-state'
 import type { RpcResponse } from '../rpc/rpc-wire-types'
+import type { ShowPass } from '../../account/computers/phone-pass'
 
 let relayRpcSessionSequence = 0
 
@@ -52,6 +53,8 @@ export function connectMobileRelayRpcSession(args: {
   /** The paired host, so the capabilities its loaded page declares are advertised too. */
   hostId?: string
   prepareDeviceKeyAuth?: PrepareMobileDeviceKeyAuth
+  /** Only for a computer opened by sign-in: goes before any other call. */
+  showPass?: ShowPass
 }): MobileRelayRpcSession {
   const requestTimeoutMs = args.requestTimeoutMs ?? 30_000
   const pending = new RelayPendingRequests()
@@ -67,6 +70,7 @@ export function connectMobileRelayRpcSession(args: {
     relayHostId: args.relay.relayHostId,
     resumeConfirmReqId: args.resumeConfirmReqId,
     hostId: args.hostId,
+    showPass: args.showPass,
     isClosed: () => closed,
     sendEarlyRpc: (method, params) => sendRpc(method, params, requestTimeoutMs, true),
     onConfirmed: (confirmed) => {
@@ -110,18 +114,15 @@ export function connectMobileRelayRpcSession(args: {
       dialStage.advance('handshaking')
       publishState('handshaking')
     },
-    onReadyAccepted: () => {
-      // Pipeline capabilities (counter 1) and pairing.getEndpoints (counter 2) right behind e2ee_auth (counter 0).
-      void resumeConfirmation.start()
-    },
+    // Pipeline capabilities (counter 1) and pairing.getEndpoints (counter 2) right behind e2ee_auth (counter 0).
+    onReadyAccepted: resumeConfirmation.startEarly,
     onAuthenticated: () => {
       keyAuth?.onAuthenticated()
-      if (!resumeConfirmation.isStarted()) {
-        void resumeConfirmation.start()
-      }
-      lastConnectedAt = Date.now()
-      livenessWatchdog.start(livenessIdentity)
-      publishState('connected')
+      resumeConfirmation.startAuthenticated(() => {
+        lastConnectedAt = Date.now()
+        livenessWatchdog.start(livenessIdentity)
+        publishState('connected')
+      })
     },
     onText: (plaintext) => {
       noteInbound()

@@ -12,7 +12,7 @@ import type {
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import { AccountsPane } from './AccountsPane'
 import { TooltipProvider } from '../../ui/tooltip'
-import type { SettingsHostScope } from '../host-scope/settings-host-scope'
+import type { SettingsHostScope } from '@/runtime/hosts/selection/settings-host-scope'
 import type { SettingsNavigationTarget } from '@/components/settings/navigation/settings-navigation-types'
 import type * as RuntimeRpcCalls from '@/runtime/rpc/calls/runtime-rpc-call'
 

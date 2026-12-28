@@ -1,3 +1,5 @@
+import { allowsClaudePtyFallback, allowsClaudeUsagePanelSupplement } from './claude-usage-account'
+import { missingWslCodexHomeReading } from './codex-usage-account'
 import type { ClaudeRuntimeAuthPreparation } from '../../claude-accounts/runtime-auth/runtime-auth-types'
 import {
   normalizeClaudeAccountSelectionTarget,
@@ -46,16 +48,11 @@ type TargetUsageHost = {
   prepareClaudeAuth: (
     target: NormalizedClaudeAccountSelectionTarget
   ) => Promise<ClaudeRuntimeAuthPreparation> | undefined
-  shouldAllowClaudePtyFallback: (preparation: ClaudeRuntimeAuthPreparation | undefined) => boolean
-  shouldAllowClaudeUsagePanelSupplement: () => boolean
   resolveCodexHome: (target: NormalizedCodexAccountSelectionTarget) => Promise<{
     skip: boolean
     homePath: string | null
     readingAccount?: UsageReadingAccount
   }>
-  getMissingWslCodexHomeResult: (
-    target: NormalizedCodexAccountSelectionTarget
-  ) => ProviderRateLimits | null
 }
 
 /** Reads another runtime's selected accounts without touching the desktop's own usage state. */
@@ -241,8 +238,8 @@ export class RuntimeTargetUsageReader {
     }
     const reading = await fetchActiveClaudeRateLimits({
       authPreparation: preparation,
-      allowPtyFallback: this.host.shouldAllowClaudePtyFallback(preparation),
-      allowUsagePanelSupplement: this.host.shouldAllowClaudeUsagePanelSupplement(),
+      allowPtyFallback: allowsClaudePtyFallback(preparation),
+      allowUsagePanelSupplement: allowsClaudeUsagePanelSupplement(),
       networkProxySettings: this.host.networkProxySettings(),
       explicit,
       signal: combinedSignal
@@ -282,7 +279,7 @@ export class RuntimeTargetUsageReader {
       return { reading: null }
     }
     const readingAccountId = home.readingAccount?.accountId
-    const missingWslHome = home.homePath ? null : this.host.getMissingWslCodexHomeResult(target)
+    const missingWslHome = home.homePath ? null : missingWslCodexHomeReading(target)
     if (missingWslHome) {
       return { reading: missingWslHome, readingAccountId }
     }

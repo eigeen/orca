@@ -32,18 +32,14 @@ import { registerRuntimeStatusRoute } from './routes/runtime-status-route.js'
 
 export type RelayApp = Hono<RelayAppEnv>
 
-export function createRelayApp(
-  config: RelayConfig,
-  operations: RelayAppOperations
-): RelayApp {
+export function createRelayApp(config: RelayConfig, operations: RelayAppOperations): RelayApp {
   const app = new Hono<RelayAppEnv>()
   // Shared with the host-control upgrade and local readiness: one cached key set per process.
   const verifyRelayToken = createRelayTokenVerifier(config, operations.relayJwks)
   const verifyAdminIdentity = createAdminIdentityVerifier(config)
   const verifyRuntimeToken = createRuntimeTokenVerifier(config)
   const verifyRegionalRehomeToken = createRegionalRehomeTokenVerifier(config)
-  const verifyRegionalRehomeRuntimeToken =
-    createRegionalRehomeRuntimeTokenVerifier(config)
+  const verifyRegionalRehomeRuntimeToken = createRegionalRehomeRuntimeTokenVerifier(config)
   const regionalRehomeFetch = operations.regionalRehomeFetch ?? fetch
   const regionalRehomeIdentityToken =
     operations.regionalRehomeIdentityToken ??
